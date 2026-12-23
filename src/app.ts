@@ -4,12 +4,14 @@ import { ChronoController } from "./controllers/chronoController";
 import { AppDataSource } from "./config/database";
 import { apiKeyAuth } from "./middleware/apiKeyAuth";
 import cors from "cors";
+import { createDatabaseCheck, createHealthRouter } from "./health";
 
 const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(express.json());
 app.use(cors());
+app.use(createHealthRouter([createDatabaseCheck(AppDataSource)]));
 // Apply API key authentication to all routes
 app.use(apiKeyAuth);
 
@@ -43,9 +45,9 @@ AppDataSource.initialize()
     app.get("/", (req, res) =>
       res.json({ message: "Welcome to the Chrono API" })
     );
-
-    app.listen(port, () => {
-      console.log(`Server is running on port ${port}`);
-    });
   })
   .catch((error) => console.log("TypeORM connection error: ", error));
+
+app.listen(port, () => {
+  console.log(`Server is running on port ${port}`);
+});

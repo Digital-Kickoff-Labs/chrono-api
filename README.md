@@ -63,7 +63,7 @@ npm run dev
 
 ## API Authentication
 
-All API endpoints require an API key to be included in the request headers:
+All API endpoints except the health endpoints (`/health`, `/ready`) require an API key to be included in the request headers:
 
 ```http
 X-API-Key: your-api-key-here
@@ -139,12 +139,53 @@ Example response for a chrono:
 
 ## Database
 
-The application uses SQLite with TypeORM for data persistence. The database file (`chronos.db`) is created automatically when the application starts.
+The application uses PostgreSQL with TypeORM for data persistence (connection configured through the `DB_*` environment variables).
+
+## Health checks
+
+Both endpoints are public (no API key), never cached, and expose no version or connection details.
+
+| Endpoint | Purpose | Healthy | Unhealthy |
+| --- | --- | --- | --- |
+| `GET /health` | Liveness: the process answers. Touches no dependency. | `200 {"status":"ok"}` | no answer |
+| `GET /ready` | Readiness: runs `SELECT 1` on the database, 1.5 s timeout. | `200 {"status":"ok"}` | `503 {"status":"unavailable","failed":["database"]}` |
+
+Third-party services (Ably, etc.) are deliberately not checked, so an outage on their side does not mark the API unhealthy.
+
+### Coolify configuration
+
+In the application settings, section **Healthcheck**:
+
+| Field | Value |
+| --- | --- |
+| Enabled | yes |
+| Method | `GET` |
+| Scheme | `http` |
+| Host | `localhost` |
+| Port | the port the app listens on (`PORT`, `3000` by default) |
+| Path | `/ready` |
+| Return code | `200` |
+| Interval / Timeout / Retries / Start period | `10` s / `5` s / `3` / `15` s |
+
+`/ready` is the right target for Coolify: a new deployment only receives traffic once it reaches its database. Use `/health` instead if the container must stay healthy during a database outage.
+
+Coolify runs the check with `curl` inside the container. The Nixpacks image ships `curl` (`/bin/curl`) but **not** `wget`. Equivalent command, for a custom Docker healthcheck:
+
+```sh
+curl -fsS http://localhost:${PORT:-3000}/ready || exit 1
+```
+
+If `curl` ever disappears from the image, use Node, which is always present:
+
+```sh
+node -e "fetch('http://localhost:'+(process.env.PORT||3000)+'/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+```
 
 ## Scripts
 
 - `npm run dev`: Start development server
 - `npm run build`: Build the project
+- `npm test`: Run the test suite
 - `npm start`: Start production server
 - `npm run watch`: Watch for changes and rebuild
 
