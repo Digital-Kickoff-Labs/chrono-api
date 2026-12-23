@@ -24,7 +24,8 @@ const isHealthy = async (
   try {
     await Promise.race([dependency.check(), timeout.promise]);
     return true;
-  } catch {
+  } catch (error) {
+    console.error(`[ready] dependency "${dependency.name}" failed:`, error);
     return false;
   } finally {
     timeout.cancel();

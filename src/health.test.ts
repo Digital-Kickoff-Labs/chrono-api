@@ -48,6 +48,8 @@ const withServer = async (
   }
 };
 
+// SQLite in-memory keeps the suite DB-free in CI; production runs PostgreSQL
+// (covered by the manual E2E on Postgres 16, see PR description).
 const createInMemoryDataSource = () =>
   new DataSource({ type: "sqlite", database: ":memory:" });
 
@@ -143,17 +145,26 @@ describe("GET /ready failure modes", () => {
     );
   });
 
-  test("does not leak the underlying error message", async () => {
+  test("logs the underlying error server-side without leaking it in the body", async (t) => {
+    const consoleError = t.mock.method(console, "error", () => {});
+    const failure = new Error(
+      "password authentication failed for user postgres",
+    );
     const failingDatabase = {
       name: "database",
       check: async () => {
-        throw new Error("password authentication failed for user postgres");
+        throw failure;
       },
     };
     await withServer([failingDatabase], async (server) => {
       const body = await (await server.get("/ready")).text();
 
       assert.equal(body, JSON.stringify(unavailableBody));
+      assert.equal(consoleError.mock.callCount(), 1);
+      assert.deepEqual(consoleError.mock.calls[0].arguments, [
+        '[ready] dependency "database" failed:',
+        failure,
+      ]);
     });
   });
 });

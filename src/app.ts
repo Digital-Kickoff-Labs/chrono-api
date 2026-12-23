@@ -12,7 +12,7 @@ const port = process.env.PORT || 3000;
 app.use(express.json());
 app.use(cors());
 app.use(createHealthRouter([createDatabaseCheck(AppDataSource)]));
-// Apply API key authentication to all routes
+// Apply API key authentication to all routes below (health routes above stay public)
 app.use(apiKeyAuth);
 
 // Initialize TypeORM
@@ -46,7 +46,10 @@ AppDataSource.initialize()
       res.json({ message: "Welcome to the Chrono API" })
     );
   })
-  .catch((error) => console.log("TypeORM connection error: ", error));
+  .catch((error) => {
+    console.error("Startup error: ", error);
+    process.exit(1);
+  });
 
 app.listen(port, () => {
   console.log(`Server is running on port ${port}`);

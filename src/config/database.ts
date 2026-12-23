@@ -10,7 +10,7 @@ export const AppDataSource = new DataSource({
   database: process.env.DB_NAME || "chrono_db",
   synchronize: true,
   ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: false } : false,
-  logging: true,
+  logging: ["error", "warn", "schema"],
   entities: [Chrono],
   migrations: [],
   subscribers: [],
